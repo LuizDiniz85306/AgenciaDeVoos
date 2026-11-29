@@ -1,8 +1,8 @@
-# Agência de Voos — AED III, Fase III
+# Agência de Voos — AED III, Fase IV
 
 Aplicação Java Swing para gerenciar clientes, voos e check-in de passageiros,
-com dados e índices em arquivos binários. As funcionalidades de uso do sistema
-estão disponíveis na interface gráfica; o usuário não precisa de console.
+com dados e índices em arquivos binários. Backup, restauração e pesquisa textual
+também são acessíveis pela interface gráfica; o usuário não precisa de console.
 
 ## Funcionalidades
 
@@ -25,6 +25,10 @@ estão disponíveis na interface gráfica; o usuário não precisa de console.
   com blocos de até três registros e arquivos temporários em disco.
 - Migração automática dos vínculos válidos da Fase II, com backup dos arquivos
   originais e marcador para não reimportar associações já removidas.
+- Backup completo da pasta `dados` em um único arquivo, com compactação Huffman,
+  e restauração após validação do arquivo.
+- Pesquisa de clientes ativos por trecho do nome, sem diferenciar maiúsculas e
+  minúsculas, usando o algoritmo KMP com tabela LPS.
 
 ## Como executar
 
@@ -84,6 +88,31 @@ A interface usa uma paleta consistente em azul-marinho, azul e verde-petróleo,
 com texto de alto contraste nos botões, formulários e tabelas. Os nomes técnicos
 do relacionamento ficam na documentação e no código, não na navegação.
 
+## Backup, restauração e pesquisa
+
+- **Gerar backup:** no menu principal, escolha **Gerar backup** e selecione um
+  arquivo de destino **fora da pasta `dados`**, preferencialmente fora do projeto.
+  O backup reúne os registros,
+  índices, check-ins, marcadores e demais arquivos persistentes de `dados`,
+  mantendo as subpastas. Ao terminar, a interface informa os bytes originais,
+  o tamanho final do arquivo e a redução percentual. Guarde esse arquivo em
+  local seguro; ele não é enviado automaticamente ao GitHub.
+- **Restaurar backup:** escolha **Restaurar backup**, selecione o arquivo e leia
+  a confirmação de substituição da base ativa. Confirme apenas se realmente
+  deseja retornar ao estado salvo. Um arquivo inválido ou incompleto deve ser
+  rejeitado sem substituir os dados atuais. O programa mantém a base substituída
+  em `.bases-antes-restauracao/`, fora da pasta `dados`, para recuperação. Após a
+  mensagem de sucesso, confira os clientes, os voos e os check-ins nos dois sentidos.
+- **Pesquisar clientes:** em **Gerenciar Clientes**, digite parte do nome em
+  **Pesquisar nome** e clique em **Pesquisar**. A tabela mostra os clientes
+  encontrados, sem diferenciar maiúsculas de minúsculas. Use **Limpar filtro**
+  para voltar à lista completa. Um padrão vazio gera um aviso; se não houver
+  correspondência, a tabela fica sem resultados e a interface informa isso.
+
+Antes de restaurar uma base importante, mantenha uma cópia independente da
+pasta `dados` ou de um backup anterior. Não manipule os arquivos binários
+manualmente enquanto a aplicação estiver aberta.
+
 ## Arquivos e implementação
 
 | Arquivo | Finalidade |
@@ -138,11 +167,21 @@ pertence ao serviço e não deve ser contornada chamando o armazenamento direto.
 - A ordenação externa gera e intercala runs em disco sem carregar todos os
   voos na memória. O fluxo normal remove temporários; falhas de I/O podem
   deixar arquivos temporários para conferência.
+- Cada registro dos arquivos de clientes e voos é limitado a 32.767 bytes
+  serializados; dados maiores são recusados antes de alterar o arquivo binário.
 
 ## Documentação
 
 O [PDF da Fase II](output/pdf/Fase%20II%20-%20Decisoes%20de%20Projeto.pdf)
 é mantido como documento histórico daquela etapa; ele não descreve o novo N:N.
+
+O [PDF da Fase III](output/pdf/Fase%20III%20-%20Relatorio%20Academico.pdf)
+documenta o relacionamento N:N e suas decisões de projeto.
+
+O [PDF da Fase IV](output/pdf/Fase%20IV%20-%20Relatorio%20Academico.pdf)
+responde ao formulário de decisões sobre Huffman, backup e KMP. O link do vídeo
+da Fase IV permanece pendente de gravação. Há um
+[roteiro de até três minutos](docs/ROTEIRO_FASE_IV.md) para a demonstração.
 
 O [vídeo demonstrativo da Fase III](video/TP3_AED.mp4) está neste repositório.
 Para assistir, abra o link, use a opção de download do GitHub e reproduza o
