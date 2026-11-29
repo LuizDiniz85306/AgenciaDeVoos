@@ -64,13 +64,19 @@ public class Arquivo<T extends Registro> {
         arquivo.seek(0);
 
         int novoId = arquivo.readInt() + 1;
+        int idAnterior = obj.getId();
+        obj.setId(novoId);
+        byte[] dados;
+        try {
+            dados = obj.toByteArray();
+            validarTamanhoRegistro(dados.length);
+        } catch (Exception e) {
+            obj.setId(idAnterior);
+            throw e;
+        }
 
         arquivo.seek(0);
         arquivo.writeInt(novoId);
-
-        obj.setId(novoId);
-
-        byte[] dados = obj.toByteArray();
 
         long endereco = getDeleted(dados.length);
 
@@ -154,6 +160,8 @@ public class Arquivo<T extends Registro> {
 
                     byte[] novosDados =
                             novoObj.toByteArray();
+
+                    validarTamanhoRegistro(novosDados.length);
 
                     short novoTamanho =
                             (short) novosDados.length;
@@ -568,9 +576,16 @@ public class Arquivo<T extends Registro> {
 
     private void gravarRegistroRun(RandomAccessFile saida, T registro) throws Exception {
         byte[] dados = registro.toByteArray();
+        validarTamanhoRegistro(dados.length);
         saida.writeByte(' ');
         saida.writeShort(dados.length);
         saida.write(dados);
+    }
+
+    private static void validarTamanhoRegistro(int tamanho) throws IOException {
+        if (tamanho < 0 || tamanho > Short.MAX_VALUE) {
+            throw new IOException("O registro excede o limite de " + Short.MAX_VALUE + " bytes do arquivo binário.");
+        }
     }
 
     private void atualizarArquivoBits() throws IOException {
