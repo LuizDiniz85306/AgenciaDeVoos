@@ -229,9 +229,9 @@ public class TelaAlteracaoCliente extends JDialog {
         botao.setBackground(cor);
         botao.setForeground(texto.equals("Cancelar") ? Tema.TEXTO_CAMPO : Tema.TEXTO);
         botao.setContentAreaFilled(true);
-        botao.setFocusPainted(false);
         botao.setCursor(new Cursor(Cursor.HAND_CURSOR));
         botao.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
+        Tema.estilizarBotao(botao, cor);
         return botao;
     }
 

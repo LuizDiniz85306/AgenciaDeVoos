@@ -311,7 +311,11 @@ public class AgenciaService implements AutoCloseable {
     }
 
     private void verificarEstadoDaMigracao() throws IOException {
-        Path pasta = Path.of("dados", "associacoes");
+        validarMarcadorMigracao(Path.of("dados"));
+    }
+
+    static void validarMarcadorMigracao(Path raizDados) throws IOException {
+        Path pasta = raizDados.resolve("associacoes");
         Path marcador = pasta.resolve("migracao_fase_iii_v1.done");
         if (!Files.exists(marcador)) return;
         try (RandomAccessFile entrada = new RandomAccessFile(marcador.toFile(), "r")) {

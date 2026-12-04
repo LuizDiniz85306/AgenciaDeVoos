@@ -6,7 +6,7 @@ import java.io.IOException;
 
 public class Voo implements Registro {
 
-    private static final int MARCADOR_FK = 0x564F4F32;
+    static final int MARCADOR_FK = 0x564F4F32;
     private int id;
     private String codigo;
     private String origem;

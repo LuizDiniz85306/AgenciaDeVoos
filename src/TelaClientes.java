@@ -20,6 +20,9 @@ public class TelaClientes extends JPanel {
     private JTextArea txtVoosCliente;
     private JTable tabelaClientes;
     private DefaultTableModel modeloClientes;
+    private JTextField txtPesquisaNome;
+    private JLabel lblResultadoPesquisa;
+    private String filtroNomeAtual = "";
 
     private JButton btnBuscar;
     private JButton btnCadastrar;
@@ -142,12 +145,12 @@ public class TelaClientes extends JPanel {
         panelBotoes.setOpaque(false);
 
         btnBuscar = criarBotao("Buscar", Tema.PRIMARIA);
-        btnCadastrar = criarBotao("Cadastrar", Tema.SUCESSO);
-        btnAlterar = criarBotao("Alterar", Tema.AVISO);
+        btnCadastrar = criarBotao("Cadastrar", Tema.PRIMARIA);
+        btnAlterar = criarBotao("Alterar", Tema.PRIMARIA);
         btnExcluir = criarBotao("Excluir", Tema.PERIGO);
-        btnLimpar = criarBotao("Limpar", Tema.NEUTRA);
+        btnLimpar = criarBotao("Limpar", Tema.VOLTAR);
         btnVoltar = criarBotao("Voltar", Tema.VOLTAR);
-        JButton btnBuscarVoos = criarBotao("Ver check-ins", Tema.SUCESSO);
+        JButton btnBuscarVoos = criarBotao("Ver check-ins", Tema.PRIMARIA);
 
         panelBotoes.add(btnBuscar);
         panelBotoes.add(btnCadastrar);
@@ -241,9 +244,8 @@ public class TelaClientes extends JPanel {
         });
     }
 
-    private JScrollPane criarPainelTabelaClientes() {
+    private JPanel criarPainelTabelaClientes() {
         JScrollPane scroll = new JScrollPane(tabelaClientes);
-        scroll.setPreferredSize(new Dimension(0, 165));
         scroll.setOpaque(true);
         scroll.setBackground(Tema.PAINEL);
         scroll.getViewport().setBackground(Tema.FUNDO);
@@ -252,11 +254,48 @@ public class TelaClientes extends JPanel {
         JPanel cantoTabela = new JPanel();
         cantoTabela.setBackground(Tema.CABECALHO);
         scroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, cantoTabela);
-        scroll.setBorder(BorderFactory.createTitledBorder(
+        scroll.setBorder(BorderFactory.createLineBorder(Tema.BORDA));
+
+        JPanel painelTabela = new JPanel(new BorderLayout(0, 8));
+        painelTabela.setBackground(Tema.PAINEL);
+        painelTabela.setPreferredSize(new Dimension(0, 225));
+        painelTabela.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(Tema.BORDA, 1),
                 " Clientes Cadastrados - selecione uma linha para consultar ",
                 0, 0, new Font("Segoe UI", Font.BOLD, 14), Tema.TEXTO));
-        return scroll;
+
+        JPanel barraPesquisa = new JPanel(new BorderLayout(8, 0));
+        barraPesquisa.setOpaque(false);
+        barraPesquisa.add(criarRotulo("Pesquisar nome:"), BorderLayout.WEST);
+
+        txtPesquisaNome = new JTextField();
+        configurarCampo(txtPesquisaNome);
+        txtPesquisaNome.setToolTipText("Digite um trecho do nome do cliente.");
+        barraPesquisa.add(txtPesquisaNome, BorderLayout.CENTER);
+
+        JPanel botoesPesquisa = new JPanel(new GridLayout(1, 2, 8, 0));
+        botoesPesquisa.setOpaque(false);
+        JButton btnPesquisarNome = criarBotao("Pesquisar", Tema.PRIMARIA);
+        JButton btnLimparFiltro = criarBotao("Limpar filtro", Tema.VOLTAR);
+        botoesPesquisa.add(btnPesquisarNome);
+        botoesPesquisa.add(btnLimparFiltro);
+        barraPesquisa.add(botoesPesquisa, BorderLayout.EAST);
+
+        lblResultadoPesquisa = new JLabel(" ");
+        lblResultadoPesquisa.setForeground(Tema.TEXTO_SECUNDARIO);
+        lblResultadoPesquisa.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+
+        JPanel topoTabela = new JPanel(new BorderLayout(0, 5));
+        topoTabela.setOpaque(false);
+        topoTabela.add(barraPesquisa, BorderLayout.NORTH);
+        topoTabela.add(lblResultadoPesquisa, BorderLayout.SOUTH);
+        painelTabela.add(topoTabela, BorderLayout.NORTH);
+        painelTabela.add(scroll, BorderLayout.CENTER);
+
+        btnPesquisarNome.addActionListener(e -> pesquisarClientesPorNome());
+        btnLimparFiltro.addActionListener(e -> limparFiltroNome());
+        txtPesquisaNome.addActionListener(e -> pesquisarClientesPorNome());
+        return painelTabela;
     }
 
     private JButton criarBotao(String texto, Color corFundo) {
@@ -267,9 +306,9 @@ public class TelaClientes extends JPanel {
         btn.setBackground(corFundo);
         btn.setForeground(texto.equals("Voltar") ? Tema.TEXTO_CAMPO : Tema.TEXTO);
         btn.setContentAreaFilled(true);
-        btn.setFocusPainted(false);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btn.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        Tema.estilizarBotao(btn, corFundo);
         return btn;
     }
 
@@ -295,6 +334,10 @@ public class TelaClientes extends JPanel {
         try {
             modeloClientes.setRowCount(0);
             for (Cliente cliente : clienteDAO.listarClientes()) {
+                if (!filtroNomeAtual.isEmpty()
+                        && !KMP.contemIgnoreCase(cliente.getNome(), filtroNomeAtual)) {
+                    continue;
+                }
                 modeloClientes.addRow(new Object[]{
                         cliente.getId(),
                         cliente.getNome(),
@@ -303,11 +346,37 @@ public class TelaClientes extends JPanel {
                         cliente.getEmail()
                 });
             }
+            int quantidade = modeloClientes.getRowCount();
+            if (!filtroNomeAtual.isEmpty() && quantidade == 0) {
+                lblResultadoPesquisa.setText("Nenhum cliente encontrado para o nome pesquisado.");
+            } else if (!filtroNomeAtual.isEmpty()) {
+                lblResultadoPesquisa.setText(quantidade + " cliente(s) encontrado(s) para o nome pesquisado.");
+            } else {
+                lblResultadoPesquisa.setText(quantidade + " cliente(s) cadastrado(s).");
+            }
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Não foi possível carregar os clientes cadastrados: " + e.getMessage(),
                     "Erro", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void pesquisarClientesPorNome() {
+        String padrao = txtPesquisaNome.getText().trim();
+        if (padrao.isEmpty()) {
+            mostrarAlerta("Informe um trecho do nome para pesquisar.");
+            txtPesquisaNome.requestFocusInWindow();
+            return;
+        }
+        filtroNomeAtual = padrao;
+        carregarClientesCadastrados();
+    }
+
+    private void limparFiltroNome() {
+        filtroNomeAtual = "";
+        txtPesquisaNome.setText("");
+        carregarClientesCadastrados();
+        txtPesquisaNome.requestFocusInWindow();
     }
 
     private void selecionarClienteDaTabela() {

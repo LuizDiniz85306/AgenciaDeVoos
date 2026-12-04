@@ -3,3 +3,8 @@
 /.settings/
 /dados/*
 !/dados/.gitkeep
+/.dados-restaurando-*/
+/.bases-antes-restauracao/
+*.avb
+/output/pdf/Fase IV*.pdf
+/docs/ROTEIRO_FASE_IV.md

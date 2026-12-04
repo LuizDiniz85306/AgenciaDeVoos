@@ -24,7 +24,7 @@ public class TelaAssociacoes extends JPanel {
     private final JLabel tituloVoos = criarRotulo("Voos do passageiro — selecione um passageiro");
     private final JLabel tituloClientes = criarRotulo("Passageiros do voo — selecione um voo");
     private final JLabel status = criarRotulo("Selecione o passageiro e o voo para fazer ou cancelar o check-in.");
-    private final JButton btnAssociar = criarBotao("Fazer check-in", Tema.SUCESSO);
+    private final JButton btnAssociar = criarBotao("Fazer check-in", Tema.PRIMARIA);
     private final JButton btnRemover = criarBotao("Cancelar check-in", Tema.PERIGO);
     private final JButton btnVoosCliente = criarBotao("Voos do passageiro", Tema.PRIMARIA);
     private final JButton btnClientesVoo = criarBotao("Passageiros do voo", Tema.PRIMARIA);
@@ -98,7 +98,7 @@ public class TelaAssociacoes extends JPanel {
         inferior.add(regra, BorderLayout.CENTER);
         JPanel navegacao = new JPanel(new GridLayout(1, 2, 8, 0));
         navegacao.setOpaque(false);
-        JButton atualizar = criarBotao("Atualizar", Tema.NEUTRA);
+        JButton atualizar = criarBotao("Atualizar", Tema.PRIMARIA);
         JButton voltarBotao = criarBotao("Voltar", Tema.VOLTAR);
         voltarBotao.setForeground(Tema.TEXTO_CAMPO);
         navegacao.add(atualizar);
@@ -384,6 +384,7 @@ public class TelaAssociacoes extends JPanel {
                 botao.setBorder(new EmptyBorder(10, 10, 10, 10));
             }
         });
+        Tema.estilizarBotao(botao, cor);
         return botao;
     }
 

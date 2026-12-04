@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.zip.CRC32;
 
 public final class ClienteVooDAO implements AutoCloseable {
@@ -216,6 +218,39 @@ public final class ClienteVooDAO implements AutoCloseable {
             long chave = chaveComposta(idCliente, idVoo);
             if (enderecos.putIfAbsent(chave, endereco) != null) {
                 throw new IOException("O arquivo binário contém uma chave composta duplicada.");
+            }
+        }
+    }
+
+    static void validarArquivo(Path caminho, Set<Integer> clientes, Set<Integer> voos)
+            throws IOException {
+        if (!Files.isRegularFile(caminho)) {
+            throw new IOException("Arquivo essencial ausente: " + caminho.getFileName());
+        }
+        try (RandomAccessFile leitura = new RandomAccessFile(caminho.toFile(), "r")) {
+            validarCabecalho(leitura);
+            long restante = leitura.length() - TAMANHO_CABECALHO;
+            if (restante % TAMANHO_REGISTRO != 0) {
+                throw new IOException("O arquivo " + caminho.getFileName() + " contém um registro incompleto.");
+            }
+            Set<Long> pares = new HashSet<>();
+            for (long posicao = TAMANHO_CABECALHO; posicao < leitura.length(); posicao += TAMANHO_REGISTRO) {
+                leitura.seek(posicao);
+                int estado = leitura.readUnsignedByte();
+                validarEstado(estado);
+                int idCliente = leitura.readInt();
+                int idVoo = leitura.readInt();
+                int checksum = leitura.readInt();
+                if (estado == INATIVO) continue;
+                validarRegistro(idCliente, idVoo, checksum);
+                if (!clientes.contains(idCliente) || !voos.contains(idVoo)) {
+                    throw new IOException("O arquivo " + caminho.getFileName()
+                            + " contém check-in sem cliente ou voo: " + idCliente + "/" + idVoo);
+                }
+                if (!pares.add(chaveComposta(idCliente, idVoo))) {
+                    throw new IOException("O arquivo " + caminho.getFileName()
+                            + " contém uma chave composta duplicada.");
+                }
             }
         }
     }
