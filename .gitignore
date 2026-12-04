@@ -3,3 +3,6 @@
 /.settings/
 /dados/*
 !/dados/.gitkeep
+/.dados-restaurando-*/
+/.bases-antes-restauracao/
+*.avb

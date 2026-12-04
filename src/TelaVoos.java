@@ -4,6 +4,8 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.math.BigDecimal;
@@ -13,6 +15,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.regex.Pattern;
 
 public class TelaVoos extends JPanel {
@@ -39,6 +42,9 @@ public class TelaVoos extends JPanel {
     private final JComboBox<String> cmbStatus = new JComboBox<>(
             new String[]{"Programado", "Confirmado", "Cancelado", "Embarque"});
     private final JTextPane txtResumo = new JTextPane();
+    private final List<BlocoVoo> blocos = new ArrayList<>();
+    private int idSelecionado = -1;
+    private record BlocoVoo(int id, int inicio, int fim) {}
 
     public TelaVoos(Runnable voltarAction) {
         this(voltarAction, new AgenciaService());
@@ -93,6 +99,19 @@ public class TelaVoos extends JPanel {
         txtResumo.setForeground(COR_TEXTO);
         txtResumo.setCaretColor(COR_TEXTO);
         txtResumo.setBorder(new EmptyBorder(12, 14, 12, 14));
+        txtResumo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        txtResumo.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                int posicao = txtResumo.viewToModel2D(e.getPoint());
+                for (BlocoVoo bloco : blocos) {
+                    if (posicao >= bloco.inicio() && posicao < bloco.fim()) {
+                        selecionarVoo(bloco.id());
+                        break;
+                    }
+                }
+            }
+        });
         JScrollPane rolagemResumo = new JScrollPane(txtResumo);
         rolagemResumo.setMinimumSize(new Dimension(260, 240));
         rolagemResumo.setBorder(BorderFactory.createTitledBorder(
@@ -111,10 +130,10 @@ public class TelaVoos extends JPanel {
         JPanel botoes = new JPanel(new GridLayout(2, 3, 8, 8));
         botoes.setOpaque(false);
         adicionarBotao(botoes, "Salvar", Tema.PRIMARIA, this::salvarVoo);
-        adicionarBotao(botoes, "Buscar", Tema.CABECALHO, this::buscarVoo);
+        adicionarBotao(botoes, "Buscar", Tema.PRIMARIA, this::buscarVoo);
         adicionarBotao(botoes, "Excluir", Tema.PERIGO, this::excluirVoo);
-        adicionarBotao(botoes, "Limpar", Tema.NEUTRA, this::limparCampos);
-        adicionarBotao(botoes, "Ordenar voos", Tema.SUCESSO, this::ordenarExternamente);
+        adicionarBotao(botoes, "Limpar", Tema.VOLTAR, this::limparCampos);
+        adicionarBotao(botoes, "Ordenar voos", Tema.PRIMARIA, this::ordenarExternamente);
         adicionarBotao(botoes, "Voltar", Tema.VOLTAR, () -> {
             if (voltarAction != null) voltarAction.run();
         });
@@ -159,6 +178,7 @@ public class TelaVoos extends JPanel {
             if (!idTexto.isEmpty()) voo.setId(Integer.parseInt(idTexto));
             agenciaService.salvarVoo(voo);
             txtId.setText(String.valueOf(voo.getId()));
+            idSelecionado = voo.getId();
             atualizarResumo();
             JOptionPane.showMessageDialog(this,
                     (atualizando ? "Voo atualizado." : "Voo cadastrado.")
@@ -231,17 +251,37 @@ public class TelaVoos extends JPanel {
                 mostrarAlerta("Voo não encontrado.");
                 return;
             }
-            txtId.setText(String.valueOf(voo.getId()));
-            txtCodigo.setText(voo.getCodigo());
-            txtOrigem.setText(voo.getOrigem());
-            txtDestino.setText(voo.getDestino());
-            txtData.setText(voo.getData());
-            txtHorario.setText(voo.getHorario());
-            txtValor.setText(voo.getValor());
-            cmbStatus.setSelectedItem(voo.getStatus());
+            preencherFormulario(voo);
         } catch (RuntimeException e) {
             mostrarErro("Não foi possível buscar o voo", e);
         }
+    }
+
+    private void selecionarVoo(int id) {
+        try {
+            Voo voo = agenciaService.buscarVoo(id);
+            if (voo == null) {
+                mostrarAlerta("Este voo não está mais cadastrado.");
+                atualizarResumo();
+                return;
+            }
+            preencherFormulario(voo);
+        } catch (RuntimeException e) {
+            mostrarErro("Não foi possível selecionar o voo", e);
+        }
+    }
+
+    private void preencherFormulario(Voo voo) {
+        txtId.setText(String.valueOf(voo.getId()));
+        txtCodigo.setText(voo.getCodigo());
+        txtOrigem.setText(voo.getOrigem());
+        txtDestino.setText(voo.getDestino());
+        txtData.setText(voo.getData());
+        txtHorario.setText(voo.getHorario());
+        txtValor.setText(voo.getValor().replace('.', ','));
+        cmbStatus.setSelectedItem(voo.getStatus());
+        idSelecionado = voo.getId();
+        aplicarDestaque();
     }
 
     private void excluirVoo() {
@@ -272,10 +312,13 @@ public class TelaVoos extends JPanel {
         for (JTextField campo : new JTextField[]{txtId, txtCodigo, txtOrigem, txtDestino, txtData, txtHorario, txtValor})
             campo.setText("");
         cmbStatus.setSelectedIndex(0);
+        idSelecionado = -1;
+        aplicarDestaque();
         txtCodigo.requestFocusInWindow();
     }
 
     private void atualizarResumo() {
+        blocos.clear();
         List<Voo> voos = agenciaService.listarVoos();
         if (voos.isEmpty()) {
             exibirResumo("Nenhum voo cadastrado.");
@@ -289,6 +332,7 @@ public class TelaVoos extends JPanel {
     }
 
     private void adicionarVooAoResumo(StringBuilder resumo, Voo voo) {
+        int inicio = resumo.length();
         resumo.append("Código: ").append(voo.getCodigo()).append("   •   ID: ").append(voo.getId()).append('\n');
         resumo.append("Origem: ").append(voo.getOrigem()).append("  →  Destino: ").append(voo.getDestino()).append('\n');
         resumo.append("Data: ").append(voo.getData()).append("   |   Horário: ").append(voo.getHorario()).append('\n');
@@ -302,6 +346,7 @@ public class TelaVoos extends JPanel {
             resumo.append(cliente.getNome()).append(" (ID ").append(cliente.getId()).append(')');
         }
         resumo.append("\n\n");
+        blocos.add(new BlocoVoo(voo.getId(), inicio, resumo.length()));
     }
 
     private void exibirResumo(String texto) {
@@ -325,13 +370,44 @@ public class TelaVoos extends JPanel {
             }
             posicao += linha.length() + 1;
         }
+        aplicarDestaque();
         txtResumo.setCaretPosition(0);
+    }
+
+    private void aplicarDestaque() {
+        StyledDocument documento = txtResumo.getStyledDocument();
+        if (documento.getLength() == 0) return;
+        SimpleAttributeSet normal = new SimpleAttributeSet();
+        StyleConstants.setBackground(normal, Tema.PAINEL);
+        StyleConstants.setForeground(normal, Tema.TEXTO);
+        documento.setCharacterAttributes(0, documento.getLength(), normal, false);
+        SimpleAttributeSet titulo = new SimpleAttributeSet();
+        StyleConstants.setForeground(titulo, Tema.FOCO);
+        int posicao = 0;
+        for (String linha : txtResumo.getText().split("\n", -1)) {
+            if (linha.startsWith("Código: ") || linha.startsWith("Voos ordenados por data e horário:")) {
+                documento.setCharacterAttributes(posicao, linha.length(), titulo, false);
+            }
+            posicao += linha.length() + 1;
+        }
+        for (BlocoVoo bloco : blocos) {
+            if (bloco.id() == idSelecionado) {
+                SimpleAttributeSet selecionado = new SimpleAttributeSet();
+                StyleConstants.setBackground(selecionado, Tema.SELECAO);
+                StyleConstants.setForeground(selecionado, Color.WHITE);
+                documento.setCharacterAttributes(bloco.inicio(),
+                        Math.min(bloco.fim(), documento.getLength()) - bloco.inicio(),
+                        selecionado, false);
+                break;
+            }
+        }
     }
 
     private void ordenarExternamente() {
         try {
             java.io.File resultado = agenciaService.ordenarVoosPorDataHora();
             StringBuilder resumo = new StringBuilder("Voos ordenados por data e horário:\n\n");
+            blocos.clear();
             int quantidade = 0;
             try (RandomAccessFile arquivo = new RandomAccessFile(resultado, "r")) {
                 if (arquivo.length() < 12) throw new IOException("Arquivo ordenado incompleto.");
@@ -379,11 +455,11 @@ public class TelaVoos extends JPanel {
         botao.setFont(new Font("Segoe UI", Font.BOLD, 12));
         botao.setOpaque(true);
         botao.setBackground(cor);
-        botao.setForeground(texto.equals("Voltar") ? Tema.TEXTO_CAMPO : Tema.TEXTO);
+        botao.setForeground(cor.equals(Tema.VOLTAR) ? Tema.AZUL_MARINHO : Color.WHITE);
         botao.setContentAreaFilled(true);
-        botao.setFocusPainted(false);
         botao.setCursor(new Cursor(Cursor.HAND_CURSOR));
         botao.setBorder(new EmptyBorder(10, 10, 10, 10));
+        Tema.estilizarBotao(botao, cor);
         botao.addActionListener(e -> acao.run());
         painel.add(botao);
     }

@@ -1,8 +1,8 @@
-# Agência de Voos — AED III, Fase III
+# Agência de Voos — AED III, Fase IV
 
 Aplicação Java Swing para gerenciar clientes, voos e check-in de passageiros,
-com dados e índices em arquivos binários. As funcionalidades de uso do sistema
-estão disponíveis na interface gráfica; o usuário não precisa de console.
+com dados e índices em arquivos binários. Backup, restauração e pesquisa textual
+também são acessíveis pela interface gráfica; o usuário não precisa de console.
 
 ## Funcionalidades
 
@@ -25,6 +25,10 @@ estão disponíveis na interface gráfica; o usuário não precisa de console.
   com blocos de até três registros e arquivos temporários em disco.
 - Migração automática dos vínculos válidos da Fase II, com backup dos arquivos
   originais e marcador para não reimportar associações já removidas.
+- Backup completo da pasta `dados` em um único arquivo, com compactação Huffman,
+  e restauração após validação do arquivo.
+- Pesquisa de clientes ativos por trecho do nome, sem diferenciar maiúsculas e
+  minúsculas, usando o algoritmo KMP com tabela LPS.
 
 ## Como executar
 
@@ -33,6 +37,7 @@ Requer JDK 21, sem bibliotecas externas. Abra a raiz do projeto, onde estão
 
 ```powershell
 $fontesAgencia = @(Get-ChildItem -LiteralPath .\src -Filter *.java -File | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
 javac -encoding UTF-8 --release 21 -d bin $fontesAgencia
 if ($LASTEXITCODE -ne 0) { throw "A compilação falhou." }
 java -cp bin Principal
@@ -42,6 +47,7 @@ Se o JDK não estiver no PATH, use os caminhos da instalação. Por exemplo:
 
 ```powershell
 $fontesAgencia = @(Get-ChildItem -LiteralPath .\src -Filter *.java -File | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
 & 'C:\Program Files\Java\jdk-21.0.12\bin\javac.exe' -encoding UTF-8 --release 21 -d bin $fontesAgencia
 if ($LASTEXITCODE -ne 0) { throw "A compilação falhou." }
 & 'C:\Program Files\Java\jdk-21.0.12\bin\java.exe' -cp bin Principal
@@ -63,9 +69,16 @@ aberta por base de dados; o intermediário N:N possui bloqueio entre processos.
 
 ## Uso pela interface
 
+Na tela inicial, digite um trecho de nome, código, origem ou destino na pesquisa
+global e pressione **Enter** ou **Pesquisar**. Clientes e voos aparecem juntos,
+identificados por tipo; clique em um resultado para consultar o cadastro atual
+e os check-ins. **Recolher** esconde a lista, e **Limpar** remove o filtro.
+
 1. Em **Gerenciar Clientes**, cadastre ou consulte os clientes. A seleção de
    uma linha preenche o formulário e mostra os voos associados.
-2. Em **Gerenciar Voos**, salve os voos e consulte-os pelo ID ou código.
+2. Em **Gerenciar Voos**, salve os voos e consulte-os pelo ID ou código. Também
+   é possível clicar em um bloco no painel da direita para carregar esse voo
+   no formulário, inclusive após usar **Ordenar voos**.
    O cadastro do voo não substitui nem remove associações existentes. Use
    **Ordenar voos** para ver a lista por data e horário no painel à direita;
    o arquivo ordenado também é gerado em disco.
@@ -80,9 +93,66 @@ aberta por base de dados; o intermediário N:N possui bloqueio entre processos.
 7. Para excluir um cliente ou voo, cancele antes todos os seus check-ins.
    Feche e reabra o programa para conferir a persistência.
 
-A interface usa uma paleta consistente em azul-marinho, azul e verde-petróleo,
-com texto de alto contraste nos botões, formulários e tabelas. Os nomes técnicos
+A interface usa fundo azul-marinho, azul nas ações principais e branco quente
+nas ações secundárias; excluir e cancelar check-in usam vermelho. Os rótulos
+e controles mantêm contraste nos formulários e tabelas. Os nomes técnicos
 do relacionamento ficam na documentação e no código, não na navegação.
+
+## Backup, restauração e pesquisa
+
+- **Gerar backup:** no menu principal, escolha **Gerar backup** e selecione um
+  arquivo de destino **fora da pasta `dados`**, preferencialmente fora do projeto.
+  O backup reúne os registros,
+  índices, check-ins, marcadores e demais arquivos persistentes de `dados`,
+  mantendo as subpastas. Ao terminar, a interface informa os bytes originais,
+  o tamanho final do arquivo e a redução percentual. Guarde esse arquivo em
+  local seguro; ele não é enviado automaticamente ao GitHub.
+- **Restaurar backup:** escolha **Restaurar backup**, selecione o arquivo e leia
+  a confirmação de substituição da base ativa. Confirme apenas se realmente
+  deseja retornar ao estado salvo. Um arquivo inválido ou incompleto deve ser
+  rejeitado sem substituir os dados atuais. O programa mantém a base substituída
+  em `.bases-antes-restauracao/`, fora da pasta `dados`, para recuperação. Após a
+  mensagem de sucesso, confira os clientes, os voos e os check-ins nos dois sentidos.
+- **Pesquisar clientes:** em **Gerenciar Clientes**, digite parte do nome em
+  **Pesquisar nome** e clique em **Pesquisar**. A tabela mostra os clientes
+  encontrados, sem diferenciar maiúsculas de minúsculas. Use **Limpar filtro**
+  para voltar à lista completa. Um padrão vazio gera um aviso; se não houver
+  correspondência, a tabela fica sem resultados e a interface informa isso.
+
+Antes de restaurar uma base importante, mantenha uma cópia independente da
+pasta `dados` ou de um backup anterior. Não manipule os arquivos binários
+manualmente enquanto a aplicação estiver aberta.
+
+## Testes de restauração e compatibilidade
+
+Execute os testes em **pastas temporárias vazias**, separadas da raiz do
+projeto e da base real `dados`. Cada teste cria sua própria pasta `dados` no
+diretório de execução. Com o JDK 21 no PATH, abra o PowerShell na raiz do
+projeto e execute:
+
+```powershell
+$classesTeste = Join-Path $env:TEMP ("AgenciaVoos-classes-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $classesTeste | Out-Null
+$fontesTeste = @(Get-ChildItem -LiteralPath .\src, .\testes -Filter *.java -File | ForEach-Object { $_.FullName })
+javac -encoding UTF-8 --release 21 -d $classesTeste $fontesTeste
+if ($LASTEXITCODE -ne 0) { throw "A compilação dos testes falhou." }
+
+foreach ($classeTeste in @('RestauracaoBackupTeste', 'FormatoVooAntigoTeste')) {
+    $baseTeste = Join-Path $env:TEMP ("AgenciaVoos-teste-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $baseTeste | Out-Null
+    Push-Location $baseTeste
+    try {
+        java -cp $classesTeste $classeTeste
+        if ($LASTEXITCODE -ne 0) { throw "Falha em $classeTeste." }
+    } finally {
+        Pop-Location
+    }
+}
+```
+
+Se o JDK 21 não estiver no PATH, substitua `javac` e `java` pelos executáveis
+da instalação, como no exemplo de compilação acima. Não execute esses testes
+na pasta do projeto: eles precisam iniciar sem uma pasta `dados` existente.
 
 ## Arquivos e implementação
 
@@ -138,13 +208,11 @@ pertence ao serviço e não deve ser contornada chamando o armazenamento direto.
 - A ordenação externa gera e intercala runs em disco sem carregar todos os
   voos na memória. O fluxo normal remove temporários; falhas de I/O podem
   deixar arquivos temporários para conferência.
+- Cada registro dos arquivos de clientes e voos é limitado a 32.767 bytes
+  serializados; dados maiores são recusados antes de alterar o arquivo binário.
 
 ## Documentação
 
-O [PDF da Fase II](output/pdf/Fase%20II%20-%20Decisoes%20de%20Projeto.pdf)
-é mantido como documento histórico daquela etapa; ele não descreve o novo N:N.
-
-O [vídeo demonstrativo da Fase III](video/TP3_AED.mp4) está neste repositório.
-Para assistir, abra o link, use a opção de download do GitHub e reproduza o
-arquivo MP4 no seu computador. A página do arquivo pode não exibir uma prévia
-do vídeo.
+- [Relatório da Fase II](output/pdf/Fase%20II%20-%20Decisoes%20de%20Projeto.pdf)
+- [Relatório da Fase III](output/pdf/Fase%20III%20-%20Relatorio%20Academico.pdf)
+- [Vídeo da Fase III](video/TP3_AED.mp4)
