@@ -37,6 +37,7 @@ Requer JDK 21, sem bibliotecas externas. Abra a raiz do projeto, onde estão
 
 ```powershell
 $fontesAgencia = @(Get-ChildItem -LiteralPath .\src -Filter *.java -File | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
 javac -encoding UTF-8 --release 21 -d bin $fontesAgencia
 if ($LASTEXITCODE -ne 0) { throw "A compilação falhou." }
 java -cp bin Principal
@@ -46,6 +47,7 @@ Se o JDK não estiver no PATH, use os caminhos da instalação. Por exemplo:
 
 ```powershell
 $fontesAgencia = @(Get-ChildItem -LiteralPath .\src -Filter *.java -File | ForEach-Object { $_.FullName })
+New-Item -ItemType Directory -Force -Path .\bin | Out-Null
 & 'C:\Program Files\Java\jdk-21.0.12\bin\javac.exe' -encoding UTF-8 --release 21 -d bin $fontesAgencia
 if ($LASTEXITCODE -ne 0) { throw "A compilação falhou." }
 & 'C:\Program Files\Java\jdk-21.0.12\bin\java.exe' -cp bin Principal
@@ -91,8 +93,9 @@ e os check-ins. **Recolher** esconde a lista, e **Limpar** remove o filtro.
 7. Para excluir um cliente ou voo, cancele antes todos os seus check-ins.
    Feche e reabra o programa para conferir a persistência.
 
-A interface usa uma paleta consistente em azul-marinho, azul e verde-petróleo,
-com texto de alto contraste nos botões, formulários e tabelas. Os nomes técnicos
+A interface usa fundo azul-marinho, azul nas ações principais e branco quente
+nas ações secundárias; excluir e cancelar check-in usam vermelho. Os rótulos
+e controles mantêm contraste nos formulários e tabelas. Os nomes técnicos
 do relacionamento ficam na documentação e no código, não na navegação.
 
 ## Backup, restauração e pesquisa
@@ -119,6 +122,37 @@ do relacionamento ficam na documentação e no código, não na navegação.
 Antes de restaurar uma base importante, mantenha uma cópia independente da
 pasta `dados` ou de um backup anterior. Não manipule os arquivos binários
 manualmente enquanto a aplicação estiver aberta.
+
+## Testes de restauração e compatibilidade
+
+Execute os testes em **pastas temporárias vazias**, separadas da raiz do
+projeto e da base real `dados`. Cada teste cria sua própria pasta `dados` no
+diretório de execução. Com o JDK 21 no PATH, abra o PowerShell na raiz do
+projeto e execute:
+
+```powershell
+$classesTeste = Join-Path $env:TEMP ("AgenciaVoos-classes-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $classesTeste | Out-Null
+$fontesTeste = @(Get-ChildItem -LiteralPath .\src, .\testes -Filter *.java -File | ForEach-Object { $_.FullName })
+javac -encoding UTF-8 --release 21 -d $classesTeste $fontesTeste
+if ($LASTEXITCODE -ne 0) { throw "A compilação dos testes falhou." }
+
+foreach ($classeTeste in @('RestauracaoBackupTeste', 'FormatoVooAntigoTeste')) {
+    $baseTeste = Join-Path $env:TEMP ("AgenciaVoos-teste-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $baseTeste | Out-Null
+    Push-Location $baseTeste
+    try {
+        java -cp $classesTeste $classeTeste
+        if ($LASTEXITCODE -ne 0) { throw "Falha em $classeTeste." }
+    } finally {
+        Pop-Location
+    }
+}
+```
+
+Se o JDK 21 não estiver no PATH, substitua `javac` e `java` pelos executáveis
+da instalação, como no exemplo de compilação acima. Não execute esses testes
+na pasta do projeto: eles precisam iniciar sem uma pasta `dados` existente.
 
 ## Arquivos e implementação
 
