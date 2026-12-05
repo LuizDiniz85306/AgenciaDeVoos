@@ -213,6 +213,10 @@ pertence ao serviço e não deve ser contornada chamando o armazenamento direto.
 
 ## Documentação
 
+Os relatórios estão em `output/pdf/` e os vídeos em `video/`.
+
 - [Relatório da Fase II](output/pdf/Fase%20II%20-%20Decisoes%20de%20Projeto.pdf)
 - [Relatório da Fase III](output/pdf/Fase%20III%20-%20Relatorio%20Academico.pdf)
+- [Relatório da Fase IV](output/pdf/Fase%20IV%20-%20Relatorio%20Academico.pdf)
 - [Vídeo da Fase III](video/TP3_AED.mp4)
+- [Vídeo da Fase IV](video/TP4.mp4)
