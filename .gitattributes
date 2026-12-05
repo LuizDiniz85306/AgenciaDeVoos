@@ -1,1 +1,2 @@
 *.pdf binary
+video/TP4.mp4 filter=lfs diff=lfs merge=lfs -text
